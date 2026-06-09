@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Boss - 3D 个人主页</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+    background: #0a0a0f;
+    color: #e0e0e0;
+    overflow-x: hidden;
+    cursor: default;
+  }
+
+  #bg-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+  }
+
+  /* ---- 主容器 ---- */
+  .main-container {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+  }
+
+  /* ---- 头部 ---- */
+  .hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    text-align: center;
+    padding: 2rem;
+  }
+
+  .hero .avatar-ring {
+    width: 140px; height: 140px;
+    border-radius: 50%;
+    background: conic-gradient(#00d4ff, #7b2fff, #ff2d95, #00d4ff);
+    padding: 4px;
+    animation: avatarSpin 4s linear infinite;
+    margin-bottom: 2rem;
+    box-shadow: 0 0 60px rgba(123, 47, 255, 0.4);
+  }
+  @keyframes avatarSpin { to { transform: rotate(360deg); } }
+
+  .hero .avatar-inner {
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    background: #0a0a0f;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 3.5rem;
+    animation: avatarSpin 4s linear infinite reverse;
+  }
+
+  .hero h1 {
+    font-size: 4rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, #00d4ff 0%, #7b2fff 40%, #ff2d95 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: 4px;
+    margin-bottom: 0.5rem;
+    text-shadow: none;
+  }
+
+  .hero .subtitle {
+    font-size: 1.3rem;
+    color: #8888aa;
+    letter-spacing: 6px;
+    margin-bottom: 2rem;
+  }
+
+  .hero .scroll-hint {
+    position: absolute;
+    bottom: 3rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    animation: bounce 2s ease-in-out infinite;
+    color: #555;
+    font-size: 0.85rem;
+    letter-spacing: 2px;
+  }
+  .hero .scroll-hint .arrow {
+    width: 24px; height: 24px;
+    border-right: 2px solid #555;
+    border-bottom: 2px solid #555;
+    transform: rotate(45deg);
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(12px); }
+  }
+
+  /* ---- 3D 卡片网格 ---- */
+  .cards-section {
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 4rem 2rem 8rem;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2rem;
+    perspective: 2000px;
+  }
+
+  @media (max-width: 1024px) {
+    .cards-section { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .cards-section { grid-template-columns: 1fr; }
+    .hero h1 { font-size: 2.5rem; }
+  }
+
+  /* ---- 3D 卡片 ---- */
+  .card-wrapper {
+    perspective: 1200px;
+    height: 380px;
+  }
+
+  .card {
+    position: relative;
+    width: 100%; height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+    cursor: pointer;
+  }
+
+  .card-wrapper:hover .card {
+    transform: rotateY(8deg) rotateX(-4deg) translateZ(20px);
+  }
+
+  .card-inner {
+    position: absolute;
+    inset: 0;
+    border-radius: 20px;
+    background: linear-gradient(145deg, rgba(20,20,40,0.9) 0%, rgba(15,15,30,0.95) 100%);
+    border: 1px solid rgba(255,255,255,0.08);
+    backdrop-filter: blur(20px);
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    transition: all 0.4s ease;
+  }
+
+  .card-wrapper:hover .card-inner {
+    border-color: rgba(123,47,255,0.4);
+    box-shadow: 0 30px 80px rgba(123,47,255,0.2), 0 0 120px rgba(0,212,255,0.08);
+  }
+
+  .card-inner::before {
+    content: '';
+    position: absolute;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background: radial-gradient(circle at 30% 20%, rgba(123,47,255,0.12) 0%, transparent 50%),
+                radial-gradient(circle at 70% 80%, rgba(0,212,255,0.08) 0%, transparent 50%);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    pointer-events: none;
+  }
+  .card-wrapper:hover .card-inner::before {
+    opacity: 1;
+  }
+
+  .card .icon {
+    font-size: 2.8rem;
+    margin-bottom: 1rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  .card h3 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin-bottom: 0.8rem;
+    position: relative;
+    z-index: 1;
+    background: linear-gradient(135deg, #e0e0ff, #aaaacc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .card p {
+    font-size: 0.95rem;
+    line-height: 1.7;
+    color: #9999bb;
+    position: relative;
+    z-index: 1;
+    flex: 1;
+  }
+
+  .card .tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+    position: relative;
+    z-index: 1;
+  }
+
+  .card .tag {
+    font-size: 0.75rem;
+    padding: 0.3rem 0.8rem;
+    border-radius: 20px;
+    background: rgba(123,47,255,0.15);
+    border: 1px solid rgba(123,47,255,0.3);
+    color: #bbbbee;
+    letter-spacing: 1px;
+  }
+
+  .card .glow-line {
+    position: absolute;
+    bottom: 0; left: 10%; right: 10%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(123,47,255,0.6), rgba(0,212,255,0.6), transparent);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  .card-wrapper:hover .glow-line { opacity: 1; }
+
+  /* ---- 弹出详情 ---- */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+    backdrop-filter: blur(8px);
+  }
+  .overlay.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .overlay .modal {
+    background: linear-gradient(145deg, #12122a, #0d0d20);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 24px;
+    padding: 3rem;
+    max-width: 700px;
+    width: 90%;
+    max-height: 80vh;
+    overflow-y: auto;
+    position: relative;
+    transform: translateY(30px) scale(0.95);
+    transition: transform 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+    box-shadow: 0 40px 120px rgba(0,0,0,0.6);
+  }
+  .overlay.active .modal {
+    transform: translateY(0) scale(1);
+  }
+
+  .modal .close-btn {
+    position: absolute;
+    top: 1.2rem; right: 1.5rem;
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.05);
+    color: #ccc;
+    font-size: 1.2rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+  }
+  .modal .close-btn:hover {
+    background: rgba(255,45,149,0.2);
+    border-color: #ff2d95;
+    color: #ff2d95;
+  }
+
+  .modal h2 {
+    font-size: 2rem;
+    margin-bottom: 1.5rem;
+    background: linear-gradient(135deg, #00d4ff, #7b2fff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .modal .content-block {
+    margin-bottom: 1.5rem;
+  }
+  .modal .content-block h4 {
+    font-size: 1.1rem;
+    color: #00d4ff;
+    margin-bottom: 0.5rem;
+    letter-spacing: 2px;
+  }
+  .modal .content-block p,
+  .modal .content-block li {
+    color: #aaaacc;
+    line-height: 1.8;
+    font-size: 0.95rem;
+  }
+  .modal .content-block ul {
+    list-style: none;
+    padding-left: 0;
+  }
+  .modal .content-block ul li::before {
+    content: '▸ ';
+    color: #7b2fff;
+  }
+
+  .modal .content-block .leetcode-item {
+    background: rgba(255,255,255,0.03);
+    border-radius: 12px;
+    padding: 0.8rem 1rem;
+    margin-bottom: 0.6rem;
+    border-left: 3px solid #ff2d95;
+  }
+
+  /* ---- 底部 ---- */
+  .footer {
+    text-align: center;
+    padding: 3rem;
+    color: #444466;
+    font-size: 0.85rem;
+    letter-spacing: 3px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* 滚动条 */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: #0a0a0f; }
+  ::-webkit-scrollbar-thumb {
+    background: linear-gradient(#7b2fff, #ff2d95);
+    border-radius: 3px;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+
+<div class="main-container">
+
+  <!-- 首屏 -->
+  <section class="hero">
+    <div class="avatar-ring">
+      <div class="avatar-inner">👤</div>
+    </div>
+    <h1>BOSS</h1>
+    <p class="subtitle">大 一 新 生 · 探 索 者</p>
+    <div class="scroll-hint">
+      <span>滚动探索</span>
+      <div class="arrow"></div>
+    </div>
+  </section>
+
+  <!-- 3D 卡片区 -->
+  <section class="cards-section" id="cards">
+
+    <!-- 1. 我的项目 -->
+    <div class="card-wrapper" data-section="projects">
+      <div class="card">
+        <div class="card-inner">
+          <div class="icon">🚀</div>
+          <h3>我的项目</h3>
+          <p>从零开始构建的每一个项目，都是成长的脚印。从前端到后端，从想法到落地。</p>
+          <div class="tag-row">
+            <span class="tag">Web开发</span>
+            <span class="tag">React</span>
+            <span class="tag">Python</span>
+            <span class="tag">Node.js</span>
+          </div>
+          <div class="glow-line"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. LeetCode 刷题 -->
+    <div class="card-wrapper" data-section="leetcode">
+      <div class="card">
+        <div class="card-inner">
+          <div class="icon">🧠</div>
+          <h3>LeetCode 题解</h3>
+          <p>算法是程序员的灵魂，每一道题都是一次思维的磨炼。记录思路，沉淀方法。</p>
+          <div class="tag-row">
+            <span class="tag">数组</span>
+            <span class="tag">DP</span>
+            <span class="tag">二叉树</span>
+            <span class="tag">回溯</span>
+          </div>
+          <div class="glow-line"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 去过的地方 -->
+    <div class="card-wrapper" data-section="travel">
+      <div class="card">
+        <div class="card-inner">
+          <div class="icon">🌍</div>
+          <h3>去过的地方</h3>
+          <p>世界那么大，我想去看看。用脚步丈量每一寸风景，用心感受每一段旅程。</p>
+          <div class="tag-row">
+            <span class="tag">旅行</span>
+            <span class="tag">摄影</span>
+            <span class="tag">美食</span>
+            <span class="tag">探索</span>
+          </div>
+          <div class="glow-line"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 我的打算 -->
+    <div class="card-wrapper" data-section="plans">
+      <div class="card">
+        <div class="card-inner">
+          <div class="icon">🎯</div>
+          <h3>我的打算</h3>
+          <p>有目标才有方向。大学四年，每一步都要走得不后悔。规划未来，活在当下。</p>
+          <div class="tag-row">
+            <span class="tag">目标</span>
+            <span class="tag">学习计划</span>
+            <span class="tag">职业方向</span>
+          </div>
+          <div class="glow-line"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. 兴趣爱好 -->
+    <div class="card-wrapper" data-section="hobbies">
+      <div class="card">
+        <div class="card-inner">
+          <div class="icon">🎮</div>
+          <h3>兴趣爱好</h3>
+          <p>代码之外，还有更多精彩。音乐、游戏、运动…它们是生活的调色板。</p>
+          <div class="tag-row">
+            <span class="tag">音乐</span>
+            <span class="tag">游戏</span>
+            <span class="tag">运动</span>
+            <span class="tag">阅读</span>
+          </div>
+          <div class="glow-line"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 6. 我的经历 -->
+    <div class="card-wrapper" data-section="experience">
+      <div class="card">
+        <div class="card-inner">
+          <div class="icon">📖</div>
+          <h3>我的经历</h3>
+          <p>从高中生到大学生，从迷茫到坚定。每一段经历都塑造了今天的我。</p>
+          <div class="tag-row">
+            <span class="tag">成长</span>
+            <span class="tag">社团</span>
+            <span class="tag">竞赛</span>
+            <span class="tag">实习</span>
+          </div>
+          <div class="glow-line"></div>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <div class="footer">© 2025 Boss · 保持热爱，奔赴山海</div>
+
+</div>
+
+<!-- 弹出层 -->
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal">
+    <button class="close-btn" id="closeBtn">✕</button>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js">
+</script>
+<script>
+// ==================== Three.js 星空背景 ====================
+const canvas = document.getElementById('bg-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 100);
+camera.position.z = 18;
+
+// 粒子星空
+const starsGeo = new THREE.BufferGeometry();
+const starsCount = 2000;
+const starsPos = new Float32Array(starsCount * 3);
+const starsColors = new Float32Array(starsCount * 3);
+
+const palette = [
+  new THREE.Color('#00d4ff'),
+  new THREE.Color('#7b2fff'),
+  new THREE.Color('#ff2d95'),
+  new THREE.Color('#ffffff'),
+  new THREE.Color('#6644cc'),
+];
+
+for (let i = 0; i < starsCount; i++) {
+  const i3 = i * 3;
+  starsPos[i3] = (Math.random() - 0.5) * 60;
+  starsPos[i3 + 1] = (Math.random() - 0.5) * 40;
+  starsPos[i3 + 2] = (Math.random() - 0.5) * 30;
+
+  const c = palette[Math.floor(Math.random() * palette.length)];
+  starsColors[i3] = c.r;
+  starsColors[i3 + 1] = c.g;
+  starsColors[i3 + 2] = c.b;
+}
+
+starsGeo.setAttribute('position', new THREE.BufferAttribute(starsPos, 3));
+starsGeo.setAttribute('color', new THREE.BufferAttribute(starsColors, 3));
+
+const starsMat = new THREE.PointsMaterial({
+  size: 0.06,
+  vertexColors: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  transparent: true,
+  opacity: 0.9,
+});
+
+const stars = new THREE.Points(starsGeo, starsMat);
+scene.add(stars);
+
+// 中心几何体 - 二十面体线框
+const icoGeo = new THREE.IcosahedronGeometry(2.5, 1);
+const icoMat = new THREE.MeshBasicMaterial({
+  color: 0x7b2fff,
+  wireframe: true,
+  transparent: true,
+  opacity: 0.07,
+});
+const ico = new THREE.Mesh(icoGeo, icoMat);
+ico.position.set(0, 0, -6);
+scene.add(ico);
+
+// 外圈环
+const ringGeo = new THREE.TorusGeometry(3.8, 0.02, 16, 120);
+const ringMat = new THREE.MeshBasicMaterial({
+  color: 0x00d4ff,
+  transparent: true,
+  opacity: 0.2,
+});
+const ring = new THREE.Mesh(ringGeo, ringMat);
+ring.rotation.x = Math.PI / 3;
+ring.position.set(0, 0, -6);
+scene.add(ring);
+
+const ring2 = new THREE.Mesh(
+  new THREE.TorusGeometry(4.2, 0.015, 16, 100),
+  new THREE.MeshBasicMaterial({ color: 0xff2d95, transparent: true, opacity: 0.15 })
+);
+ring2.rotation.x = -Math.PI / 4;
+ring2.rotation.y = Math.PI / 5;
+ring2.position.set(0, 0, -6);
+scene.add(ring2);
+
+// 浮动小点轨道
+const orbitGeo = new THREE.BufferGeometry();
+const orbitCount = 300;
+const orbitPos = new Float32Array(orbitCount * 3);
+for (let i = 0; i < orbitCount; i++) {
+  const angle = (i / orbitCount) * Math.PI * 2;
+  const radius = 4.5 + Math.sin(i * 0.3) * 1.2;
+  orbitPos[i * 3] = Math.cos(angle) * radius;
+  orbitPos[i * 3 + 1] = Math.sin(angle) * radius * 0.4;
+  orbitPos[i * 3 + 2] = Math.cos(angle * 2) * 1.5 - 6;
+}
+orbitGeo.setAttribute('position', new THREE.BufferAttribute(orbitPos, 3));
+const orbitPts = new THREE.Points(
+  orbitGeo,
+  new THREE.PointsMaterial({ size: 0.03, color: 0x7b2fff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 })
+);
+scene.add(orbitPts);
+
+// 鼠标交互
+let mouseX = 0, mouseY = 0;
+let targetMouseX = 0, targetMouseY = 0;
+
+document.addEventListener('mousemove', (e) => {
+  targetMouseX = (e.clientX / window.innerWidth) * 2 - 1;
+  targetMouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+});
+
+// 动画循环
+function animate() {
+  requestAnimationFrame(animate);
+
+  // 平滑鼠标跟随
+  mouseX += (targetMouseX - mouseX) * 0.03;
+  mouseY += (targetMouseY - mouseY) * 0.03;
+
+  // 缓慢旋转星空
+  stars.rotation.y += 0.00015;
+  stars.rotation.x += 0.00008;
+
+  // 中心几何体旋转
+  ico.rotation.x += 0.002;
+  ico.rotation.y += 0.003;
+  ring.rotation.z += 0.002;
+  ring2.rotation.z -= 0.0015;
+  orbitPts.rotation.y += 0.001;
+  orbitPts.rotation.x += 0.0005;
+
+  // 整体跟随鼠标
+  stars.rotation.y += mouseX * 0.0003;
+  stars.rotation.x += mouseY * 0.0002;
+  ico.rotation.y += mouseX * 0.001;
+  ring.rotation.x += mouseY * 0.0005;
+
+  renderer.render(scene, camera);
+}
+animate();
+
+// 响应式
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// ==================== 卡片内容数据 ====================
+const sectionData = {
+  projects: {
+    title: '🚀 我的项目',
+    blocks: [
+      { title: '个人博客系统', text: '使用 React + Node.js + MySQL 搭建的全栈博客平台，支持 Markdown 编辑、评论系统、标签分类。部署在阿里云 ECS 上，这是我的第一个全栈项目。' },
+      { title: '校园二手交易小程序', text: '基于微信小程序原生框架开发的校园二手物品交易平台，实现了商品发布、搜索、聊天、订单管理等功能，累计用户 500+。' },
+      { title: '天气可视化面板', text: '使用 Python Flask + ECharts 制作的天气数据可视化项目，爬取实时天气数据并以动态图表展示温度、湿度、风速等指标。' },
+      { title: 'LeetCode 题解仓库', text: '在 GitHub 上维护的算法题解仓库，包含 200+ 道题目的详细思路和代码实现（Java/Python），获得 300+ Stars。' },
+    ]
+  },
+  leetcode: {
+    title: '🧠 LeetCode 刷题思路',
+    blocks: [
+      {
+        title: '🔥 热题 100 刷题笔记',
+        items: [
+          { name: '两数之和 (Easy)', idea: '哈希表一次遍历，O(n) 时间复杂度。关键在于用空间换时间，存储已遍历元素的索引。' },
+          { name: '最长回文子串 (Medium)', idea: '中心扩展法，枚举每个可能的回文中心（共 2n-1 个），向两侧扩展直到不是回文。时间复杂度 O(n²)。' },
+          { name: '接雨水 (Hard)', idea: '双指针法，维护左右最大高度。核心理解：每个位置的雨水量 = min(左max, 右max) - 当前高度。' },
+          { name: '二叉树层序遍历 (Medium)', idea: 'BFS + 队列，每层记录 size 控制层级。变体：锯齿形遍历用双端队列。' },
+        ]
+      },
+      {
+        title: '💡 动态规划专题',
+        items: [
+          { name: '爬楼梯', idea: 'DP 入门，dp[i] = dp[i-1] + dp[i-2]，本质是斐波那契。可优化为 O(1) 空间。' },
+          { name: '背包问题系列', idea: '0-1 背包、完全背包、多重背包。核心是一维 dp 的逆序/正序遍历区别。0-1 逆序，完全正序。' },
+        ]
+      },
+      {
+        title: '🔍 二分查找模板',
+        items: [
+          { name: '通用二分模板', idea: 'while(left < right)，mid 偏向哪边就用哪边收缩。搜索左边界、右边界、插入位置三种变体。' },
+        ]
+      },
+    ]
+  },
+  travel: {
+    title: '🌍 去过的地方',
+    blocks: [
+      { title: '📍 北京', text: '故宫的红墙黄瓦、长城的雄伟壮阔、胡同里的烟火气息。在天安门广场看升旗，在颐和园划船，吃了正宗的北京烤鸭和炸酱面。' },
+      { title: '📍 上海', text: '外滩的万国建筑群与陆家嘴的摩天大楼遥相呼应。南京路的人潮、田子坊的文艺、迪士尼的梦幻，每一处都让人流连忘返。' },
+      { title: '📍 成都', text: '宽窄巷子的悠闲、大熊猫基地的萌态、火锅的热辣。在人民公园喝盖碗茶，体验真正的"巴适"生活。' },
+      { title: '📍 杭州', text: '西湖的烟雨朦胧、灵隐寺的钟声悠远。绕着西湖骑行，看雷峰夕照，吃一碗片儿川，感受江南的诗意。' },
+      { title: '📍 大理', text: '洱海边的微风、苍山上的云雾、古城的民谣酒吧。租一辆电动车环洱海，在双廊看日出，这是最治愈的旅行。' },
+      { title: '🗺️ 下一站想去', text: '重庆（8D魔幻城市）、西藏（朝圣之路）、日本（动漫巡礼）、冰岛（极光之旅）' },
+    ]
+  },
+  plans: {
+    title: '🎯 我的打算',
+    blocks: [
+      { title: '📚 短期目标（大一 ~ 大二）', text: '夯实计算机基础：数据结构、算法、操作系统、计算机网络。通过 LeetCode 300+ 题，参加蓝桥杯 / ACM 校赛。完成 3 个有质量的全栈项目，建立个人技术博客。' },
+      { title: '💼 中期目标（大二 ~ 大三）', text: '寻找第一份实习，争取进入中大型互联网公司。深入学习一门后端语言（Go/Java）和分布式系统基础。参与开源项目，积累团队协作经验。' },
+      { title: '🚀 长期目标（大三 ~ 毕业）', text: '冲刺大厂校招 offer（后端 / 全栈方向）。如果有机会，考虑考研深造或出国读 CS Master。保持技术热情，持续学习和输出。' },
+      { title: '🎓 学习路线', text: 'C 语言基础 → Java/Python 精通 → 数据结构与算法 → 数据库 MySQL/Redis → Spring Boot → 微服务 → 分布式 → Go 语言进阶' },
+    ]
+  },
+  hobbies: {
+    title: '🎮 兴趣爱好',
+    blocks: [
+      { title: '💻 编程 & 开源', text: '写代码不仅是学业，更是热爱。喜欢在 GitHub 上逛开源项目，学习优秀代码的设计思路。偶尔自己写一些小工具和脚本。' },
+      { title: '🎵 音乐', text: '喜欢听周杰伦、林俊杰、五月天。正在学吉他，目前能弹唱几首简单的歌。网易云音乐重度用户，年度听歌时长 800+ 小时。' },
+      { title: '🎮 游戏', text: 'Steam/Epic 双平台玩家。喜欢开放世界和独立游戏：《塞尔达传说》《空洞骑士》《星露谷物语》《原神》。游戏也是设计灵感的来源。' },
+      { title: '⚽ 运动', text: '每周保持 2-3 次跑步或健身。喜欢打篮球（虽然技术一般）。运动让我保持精力充沛，是编程久坐后的最佳放松方式。' },
+      { title: '📖 阅读', text: '除了技术书籍，也喜欢看科幻小说（刘慈欣yyds）和人物传记。最近在读《人月神话》和《黑客与画家》。' },
+    ]
+  },
+  experience: {
+    title: '📖 我的经历',
+    blocks: [
+      { title: '🏫 高中时期', text: '高考大省的普通重点高中。高一接触编程（信息学竞赛），虽然竞赛成绩一般，但在心里埋下了计算机的种子。高考后毫不犹豫选择了 CS 专业。' },
+      { title: '🎓 大学入学', text: '2024 年 9 月踏入大学校门。大一上学期适应大学生活，加入编程社团和学生会技术部。认识了一群志同道合的朋友，一起熬夜写代码、打比赛。' },
+      { title: '🏆 竞赛 & 活动', text: '参加校级编程比赛获得二等奖，参加 Hackathon 48 小时极限开发体验。在社团组织技术分享会，第一次上台分享"Git 入门与协作"。' },
+      { title: '💡 自我成长', text: '从只会写 Hello World 到能独立完成全栈项目，从惧怕算法到享受解题的快感。学会了自主学习、信息检索和时间管理。正在成为更好的自己。' },
+    ]
+  },
+};
+
+// ==================== 弹窗逻辑 ====================
+const overlay = document.getElementById('overlay');
+const modal = document.getElementById('modal');
+const modalContent = document.getElementById('modalContent');
+const closeBtn = document.getElementById('closeBtn');
+
+document.querySelectorAll('.card-wrapper').forEach(wrapper => {
+  wrapper.addEventListener('click', () => {
+    const section = wrapper.dataset.section;
+    const data = sectionData[section];
+    if (!data) return;
+
+    let html = `<h2>${data.title}</h2>`;
+    data.blocks.forEach(block => {
+      html += '<div class="content-block">';
+      html += `<h4>${block.title}</h4>`;
+      if (block.text) {
+        html += `<p>${block.text}</p>`;
+      }
+      if (block.items) {
+        html += '<ul>';
+        block.items.forEach(item => {
+          html += `<li class="leetcode-item"><strong>${item.name}</strong><br>💡 ${item.idea}</li>`;
+        });
+        html += '</ul>';
+      }
+      html += '</div>';
+    });
+    modalContent.innerHTML = html;
+    overlay.classList.add('active');
+    document.body.style.overflow = 'hidden';
+  });
+});
+
+function closeModal() {
+  overlay.classList.remove('active');
+  document.body.style.overflow = '';
+}
+closeBtn.addEventListener('click', closeModal);
+overlay.addEventListener('click', (e) => {
+  if (e.target === overlay) closeModal();
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeModal();
+});
+
+// ==================== 视差滚动效果 ====================
+window.addEventListener('scroll', () => {
+  const scrollY = window.scrollY;
+  targetMouseY += scrollY * 0.0001;
+});
+</script>
+</body>
+</html>

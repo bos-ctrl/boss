@@ -1,0 +1,11 @@
+{
+  "env": {
+    "TAVILY_API_KEY": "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"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(git config *)",
+      "Bash(ssh-keygen -t ed25519 -C \"548974463@qq.com\" -f ~/.ssh/id_ed25519 -N \"\")"
+    ]
+  }
+}
